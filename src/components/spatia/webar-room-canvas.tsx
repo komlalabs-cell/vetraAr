@@ -35,6 +35,7 @@ interface WebArRoomCanvasProps {
   showGrid: boolean;
   exportSignal: number;
   onExportedGlbUrl: (url: string) => void;
+  onExportError?: (msg: string) => void;
 }
 
 export function WebArRoomCanvas({
@@ -48,6 +49,7 @@ export function WebArRoomCanvas({
   showGrid,
   exportSignal,
   onExportedGlbUrl,
+  onExportError,
 }: WebArRoomCanvasProps) {
   const mountRef = React.useRef<HTMLDivElement | null>(null);
   const sceneRef = React.useRef<THREE.Scene | null>(null);
@@ -86,7 +88,13 @@ export function WebArRoomCanvas({
     camera.position.set(0, 2.25, 5.2);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      premultipliedAlpha: false,
+      preserveDrawingBuffer: true,
+    });
+    renderer.domElement.style.background = "transparent";
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
@@ -313,6 +321,7 @@ export function WebArRoomCanvas({
     if (!sceneRef.current || !roomShellRef.current || !rendererRef.current) return;
     sceneRef.current.background = transparentCameraBg ? null : new THREE.Color(0xf2efe9);
     rendererRef.current.setClearColor(0x000000, transparentCameraBg ? 0 : 1);
+    rendererRef.current.clear();
     roomShellRef.current.visible = !transparentCameraBg;
   }, [transparentCameraBg]);
 
@@ -375,22 +384,30 @@ export function WebArRoomCanvas({
     }
   }, [items, selectedId]);
 
-  // Export live staged 3D room to a REAL binary .glb file for native Android Scene Viewer / WebXR / iOS Quick Look!
+  // Export live staged 3D room to a REAL binary .glb file safely with error handling
   React.useEffect(() => {
     if (exportSignal === 0 || !furnitureGroupRef.current) return;
-    const exporter = new GLTFExporter();
-    exporter.parse(
-      furnitureGroupRef.current,
-      (result) => {
-        if (result instanceof ArrayBuffer) {
-          const blob = new Blob([result], { type: "model/gltf-binary" });
-          onExportedGlbUrl(URL.createObjectURL(blob));
-        }
-      },
-      () => {},
-      { binary: true }
-    );
-  }, [exportSignal, onExportedGlbUrl]);
+    try {
+      const exporter = new GLTFExporter();
+      exporter.parse(
+        furnitureGroupRef.current,
+        (result) => {
+          if (result instanceof ArrayBuffer) {
+            const blob = new Blob([result], { type: "model/gltf-binary" });
+            onExportedGlbUrl(URL.createObjectURL(blob));
+          } else {
+            onExportError?.("Could not generate binary .GLB preview.");
+          }
+        },
+        () => {
+          onExportError?.("3D export failed — try with fewer items.");
+        },
+        { binary: true }
+      );
+    } catch {
+      onExportError?.("3D exporter unavailable in this browser.");
+    }
+  }, [exportSignal, onExportedGlbUrl, onExportError]);
 
   return <div ref={mountRef} className="h-full w-full touch-none" />;
 }

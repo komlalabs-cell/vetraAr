@@ -311,11 +311,11 @@ export default function SpatiaWebArPage() {
 
     if (!stream) {
       setCameraState("off");
-      const name = lastErr instanceof Error ? lastErr.name : "";
+      const name = lastErr instanceof Error ? lastErr.name : "Error";
       setCameraError(
         name === "NotAllowedError"
-          ? "Camera permission denied — tap the lock icon in Chrome to allow Camera."
-          : "Camera could not start — close other camera apps and retry."
+          ? "Camera permission blocked — tap the lock/settings icon in your browser bar and allow Camera."
+          : `Camera could not start (${name}). Close other apps using the camera and tap AR Camera again.`
       );
       return;
     }
@@ -421,12 +421,13 @@ export default function SpatiaWebArPage() {
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#141413] text-stone-surface select-none">
-      {/* LAYER 1: Live Rear Camera (ALWAYS mounted so srcObject never drops!) */}
+      {/* LAYER 1: Live Rear Camera (guaranteed below WebGL z-2) */}
       <video
         ref={videoRefCallback}
         autoPlay
         playsInline
         muted
+        style={{ zIndex: 1 }}
         className={cn(
           "absolute inset-0 h-full w-full object-cover transition-opacity duration-200",
           cameraOn ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -434,7 +435,7 @@ export default function SpatiaWebArPage() {
       />
 
       {/* LAYER 2: Real 3D Three.js PBR Furniture (alpha clearColor=0 when cameraOn!) */}
-      <div className="absolute inset-0 z-10">
+      <div className="absolute inset-0" style={{ zIndex: 2 }}>
         <WebArRoomCanvas
           items={items}
           selectedId={selectedId}
@@ -449,7 +450,13 @@ export default function SpatiaWebArPage() {
           transparentCameraBg={cameraOn}
           showGrid={showGrid}
           exportSignal={exportSignal}
-          onExportedGlbUrl={(url) => setGlbUrl(url)}
+          onExportedGlbUrl={(url) => {
+            setGlbUrl((prev) => {
+              if (prev) URL.revokeObjectURL(prev);
+              return url;
+            });
+          }}
+          onExportError={(msg) => flash(msg)}
         />
       </div>
 
@@ -968,7 +975,15 @@ export default function SpatiaWebArPage() {
         </div>
       ) : null}
 
-      <ModelViewerArModal glbUrl={glbUrl} onClose={() => setGlbUrl(null)} />
+      <ModelViewerArModal
+        glbUrl={glbUrl}
+        onClose={() => {
+          setGlbUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return null;
+          });
+        }}
+      />
     </div>
   );
 }
