@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { VersionFooter } from "@/components/version-footer";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,8 +22,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-stone-canvas text-obsidian antialiased">
-        {children}
+      <body className="flex min-h-screen flex-col bg-stone-canvas text-obsidian antialiased">
+        <div className="flex-1">{children}</div>
+        <VersionFooter />
       </body>
     </html>
   );

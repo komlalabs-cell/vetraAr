@@ -18,8 +18,9 @@
     "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
+    "sharp": "^0.35.6",
     "tailwind-merge": "^3.3.0",
-    "three": "^0.188.0",
+    "three": "^0.183.2",
     "zod": "^3.25.28"
   },
   "devDependencies": {
@@ -29,7 +30,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.5",
     "@types/react-dom": "^19.1.5",
-    "@types/three": "^0.188.0",
+    "@types/three": "^0.183.1",
     "eslint": "^9.27.0",
     "eslint-config-next": "^15.5.31",
     "tailwindcss": "^4.1.7",

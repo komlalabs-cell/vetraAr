@@ -40,6 +40,7 @@ import {
   type FurnitureModelKey,
 } from "@/modules/ar-studio/three-furniture";
 import { cn } from "@/lib/utils";
+import { APP_VERSION, APP_RELEASE_NOTE } from "@/lib/version";
 
 type SheetTab = "spaces" | "colors" | "floors" | "ai" | "adjust" | "layers";
 
@@ -522,8 +523,8 @@ export default function SpatiaWebArPage() {
             Grid
           </button>
 
-          <span className="shrink-0 rounded-full bg-obsidian/70 px-2.5 py-1 font-mono text-[9px] text-stone-surface/75">
-            v3.0
+          <span className="shrink-0 rounded-full bg-obsidian/85 px-2.5 py-1 font-mono text-[9px] text-[#D89B6E] border border-white/15 whitespace-nowrap">
+            {APP_VERSION} · Fixed menus &amp; cam
           </span>
         </div>
       ) : null}
@@ -957,6 +958,13 @@ export default function SpatiaWebArPage() {
               </div>
             )}
           </div>
+        </div>
+      ) : null}
+
+      {/* Subtle bottom version stamp visible even inside full-bleed AR */}
+      {!uiHidden ? (
+        <div className="pointer-events-none fixed bottom-0.5 right-2 z-50 font-mono text-[8px] text-stone-surface/65 drop-shadow">
+          {APP_VERSION} · {APP_RELEASE_NOTE}
         </div>
       ) : null}
 
