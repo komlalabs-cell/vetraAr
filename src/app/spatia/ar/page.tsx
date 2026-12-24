@@ -6,19 +6,28 @@ import {
   ArrowLeft,
   Camera,
   CameraOff,
-  SlidersHorizontal,
+  Eye,
+  EyeOff,
   Plus,
   Smartphone,
   FlipHorizontal2,
   RotateCw,
   Trash2,
   Copy,
-  X,
   Grid3X3,
   ImagePlus,
   ShoppingBag,
   Sparkles,
+  Wand2,
   Check,
+  ChevronUp,
+  ChevronDown,
+  Layers,
+  Palette,
+  SlidersHorizontal,
+  LayoutGrid,
+  Maximize2,
+  X,
 } from "lucide-react";
 import {
   WebArRoomCanvas,
@@ -32,6 +41,19 @@ import {
 } from "@/modules/ar-studio/three-furniture";
 import { cn } from "@/lib/utils";
 
+type SheetTab = "spaces" | "colors" | "floors" | "ai" | "adjust" | "layers";
+
+const VERTICAL_FILTERS: { id: FurnitureModelKey | "all"; label: string }[] = [
+  { id: "all", label: "All Spaces" },
+  { id: "furniture", label: "Furniture" },
+  { id: "sofa", label: "Sofas" },
+  { id: "sanitary", label: "Sanitary & Bath" },
+  { id: "flooring_rugs", label: "Rugs & Flooring" },
+  { id: "art_crafts", label: "Art & Paintings" },
+  { id: "nursery", label: "Nursery & Plants" },
+  { id: "lighting_decor", label: "Lighting" },
+];
+
 const CATALOG_3D: {
   key: FurnitureModelKey;
   title: string;
@@ -43,10 +65,10 @@ const CATALOG_3D: {
     key: "furniture",
     title: "Boucle Chair",
     price: "₹38,900",
-    defaultColor: "#EAE4D8",
+    defaultColor: "#214A38",
     swatches: [
       { name: "Warm cream", hex: "#EAE4D8" },
-      { name: "Forest green velvet", hex: "#214A38" },
+      { name: "Forest green", hex: "#214A38" },
       { name: "Saddle brown", hex: "#765038" },
       { name: "Matte charcoal", hex: "#3B3C40" },
     ],
@@ -57,10 +79,10 @@ const CATALOG_3D: {
     price: "₹74,900",
     defaultColor: "#E4DDD1",
     swatches: [
-      { name: "Oatmeal linen", hex: "#E4DDD1" },
+      { name: "Oatmeal", hex: "#E4DDD1" },
       { name: "Forest green", hex: "#214A38" },
-      { name: "Walnut velvet", hex: "#5C4232" },
-      { name: "Charcoal weave", hex: "#323438" },
+      { name: "Walnut", hex: "#5C4232" },
+      { name: "Charcoal", hex: "#323438" },
     ],
   },
   {
@@ -69,8 +91,8 @@ const CATALOG_3D: {
     price: "₹16,400",
     defaultColor: "#DDD4C4",
     swatches: [
-      { name: "Oatmeal wool", hex: "#DDD4C4" },
-      { name: "Sandstone jute", hex: "#C4AF92" },
+      { name: "Oatmeal", hex: "#DDD4C4" },
+      { name: "Sandstone", hex: "#C4AF92" },
       { name: "Moss sage", hex: "#7C8B74" },
     ],
   },
@@ -92,7 +114,7 @@ const CATALOG_3D: {
     defaultColor: "#D8CEBE",
     swatches: [
       { name: "Sand pot", hex: "#D8CEBE" },
-      { name: "Terracotta pot", hex: "#A45B3E" },
+      { name: "Terracotta", hex: "#A45B3E" },
       { name: "Charcoal pot", hex: "#2E2E2C" },
     ],
   },
@@ -126,7 +148,18 @@ const WALL_PAINTS = [
   { label: "Slate", hex: "#5A5D60" },
 ];
 
-export default function SpatiaFullBleedArPage() {
+const AI_CHIPS = [
+  "Complete Look",
+  "Walnut Floor",
+  "Sage Sofa",
+  "Add Vanity",
+  "Add Lamp",
+  "Add Plant",
+  "Concrete Floor",
+  "Clear Room",
+];
+
+export default function SpatiaWebArPage() {
   const videoElRef = React.useRef<HTMLVideoElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
 
@@ -137,7 +170,7 @@ export default function SpatiaFullBleedArPage() {
       title: "Woven Rug",
       colorHex: "#DDD4C4",
       x: 0,
-      z: 0.25,
+      z: 0.2,
       y: 0,
       rotationDeg: 0,
       scale: 1,
@@ -149,7 +182,7 @@ export default function SpatiaFullBleedArPage() {
       title: "Boucle Chair",
       colorHex: "#214A38",
       x: 0,
-      z: 0.15,
+      z: 0.1,
       y: 0,
       rotationDeg: 22,
       scale: 1,
@@ -173,58 +206,68 @@ export default function SpatiaFullBleedArPage() {
   const [floorboard, setFloorboard] = React.useState<FloorboardStyle>("light_oak");
   const [wallColorHex, setWallColorHex] = React.useState("#F0ECE4");
 
-  const [cameraOn, setCameraOn] = React.useState(false);
+  const [cameraState, setCameraState] = React.useState<"off" | "starting" | "on">("off");
   const [cameraError, setCameraError] = React.useState<string | null>(null);
+  const [uiHidden, setUiHidden] = React.useState(false);
   const [showGrid, setShowGrid] = React.useState(false);
 
-  // Clean full-bleed UX: drawers start CLOSED so camera gets ~90% real estate!
-  const [activeSheet, setActiveSheet] = React.useState<"none" | "catalog" | "controls">("none");
-  const [cartToast, setCartToast] = React.useState<string | null>(null);
+  // Expandable / swipeable bottom sheet (starts COLLAPSED for max camera view!)
+  const [expanded, setExpanded] = React.useState(false);
+  const [tab, setTab] = React.useState<SheetTab>("colors");
+  const [filter, setFilter] = React.useState<FurnitureModelKey | "all">("all");
+  const [aiPrompt, setAiPrompt] = React.useState("");
+  const [toast, setToast] = React.useState<string | null>(null);
+
   const [exportSignal, setExportSignal] = React.useState(0);
   const [glbUrl, setGlbUrl] = React.useState<string | null>(null);
 
-  const selected = items.find((i) => i.instanceId === selectedId) ?? items[0] ?? null;
+  const cameraOn = cameraState === "on";
+  const selected = items.find((i) => i.instanceId === selectedId) ?? null;
   const selectedMeta = selected
     ? CATALOG_3D.find((c) => c.key === selected.modelKey) ?? CATALOG_3D[0]
-    : CATALOG_3D[0];
-  const activeSwatchName =
-    selectedMeta.swatches.find(
-      (s) => s.hex.toLowerCase() === (selected?.colorHex ?? "").toLowerCase()
-    )?.name ?? selectedMeta.title;
+    : null;
+  const filteredCatalog =
+    filter === "all" ? CATALOG_3D : CATALOG_3D.filter((c) => c.key === filter);
 
-  const flash = (msg: string) => {
-    setCartToast(msg);
-    window.setTimeout(() => setCartToast(null), 2200);
-  };
-
-  // Attach MediaStream reliably whenever video element mounts or camera turns on!
-  const attachStream = React.useCallback(async (el: HTMLVideoElement | null, stream: MediaStream | null) => {
-    if (!el || !stream) return;
-    if (el.srcObject !== stream) {
-      el.srcObject = stream;
-    }
-    try {
-      await el.play();
-    } catch {
-      // Mobile autoplay quirk handled by muted + playsInline
-    }
+  const flash = React.useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2400);
   }, []);
+
+  // Rock-solid video stream binder (callback ref + useEffect + explicit play)
+  const bindStream = React.useCallback(
+    async (el: HTMLVideoElement | null, stream: MediaStream | null) => {
+      if (!el || !stream) return;
+      el.muted = true;
+      el.playsInline = true;
+      el.setAttribute("playsinline", "true");
+      el.setAttribute("webkit-playsinline", "true");
+      if (el.srcObject !== stream) el.srcObject = stream;
+      try {
+        await el.play();
+      } catch {
+        // Fallback retry on next tick for Safari/Android
+        window.setTimeout(() => {
+          el.play().catch(() => {});
+        }, 120);
+      }
+    },
+    []
+  );
 
   const videoRefCallback = React.useCallback(
     (node: HTMLVideoElement | null) => {
       videoElRef.current = node;
-      if (node && streamRef.current) {
-        void attachStream(node, streamRef.current);
-      }
+      if (node && streamRef.current) void bindStream(node, streamRef.current);
     },
-    [attachStream]
+    [bindStream]
   );
 
   React.useEffect(() => {
     if (cameraOn && videoElRef.current && streamRef.current) {
-      void attachStream(videoElRef.current, streamRef.current);
+      void bindStream(videoElRef.current, streamRef.current);
     }
-  }, [cameraOn, attachStream]);
+  }, [cameraOn, bindStream]);
 
   React.useEffect(() => {
     return () => {
@@ -232,46 +275,55 @@ export default function SpatiaFullBleedArPage() {
     };
   }, []);
 
-  const toggleLiveCamera = async () => {
+  const toggleCamera = async () => {
     setCameraError(null);
     if (cameraOn) {
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
       if (videoElRef.current) videoElRef.current.srcObject = null;
-      setCameraOn(false);
+      setCameraState("off");
       return;
     }
 
-    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      setCameraError("Camera API unavailable in this browser. Use HTTPS on Chrome/Safari.");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Camera API blocked. Open over HTTPS in Chrome/Safari.");
       return;
     }
 
-    try {
-      // Try rear environment camera first, fall back to any available camera
-      let stream: MediaStream;
+    setCameraState("starting");
+    const attempts: MediaStreamConstraints[] = [
+      { video: { facingMode: { exact: "environment" } }, audio: false },
+      { video: { facingMode: { ideal: "environment" } }, audio: false },
+      { video: true, audio: false },
+    ];
+
+    let stream: MediaStream | null = null;
+    let lastErr: unknown = null;
+    for (const constraints of attempts) {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
-        });
-      } catch {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        break;
+      } catch (e) {
+        lastErr = e;
       }
-      streamRef.current = stream;
-      setCameraOn(true);
-      setActiveSheet("none"); // Hide panels immediately so full live room camera shows!
-      if (videoElRef.current) {
-        await attachStream(videoElRef.current, stream);
-      }
-    } catch (err) {
-      const name = err instanceof Error ? err.name : "";
+    }
+
+    if (!stream) {
+      setCameraState("off");
+      const name = lastErr instanceof Error ? lastErr.name : "";
       setCameraError(
         name === "NotAllowedError"
-          ? "Camera permission denied — tap the lock icon in your browser bar to allow Camera."
-          : "Could not start camera. Close other apps using the camera and retry."
+          ? "Camera permission denied — tap the lock icon in Chrome to allow Camera."
+          : "Camera could not start — close other camera apps and retry."
       );
+      return;
     }
+
+    streamRef.current = stream;
+    setCameraState("on");
+    setExpanded(false); // Collapse drawers automatically so the whole room shows!
+    if (videoElRef.current) await bindStream(videoElRef.current, stream);
+    flash("Live AR camera active");
   };
 
   const updateSelected = (patch: Partial<Scene3DObject>) => {
@@ -279,6 +331,14 @@ export default function SpatiaFullBleedArPage() {
     setItems((prev) =>
       prev.map((it) => (it.instanceId === selected.instanceId ? { ...it, ...patch } : it))
     );
+  };
+
+  const deleteSelected = () => {
+    if (!selected) return;
+    const title = selected.title;
+    setItems((prev) => prev.filter((it) => it.instanceId !== selected.instanceId));
+    setSelectedId(null);
+    flash(`Deleted ${title}`);
   };
 
   const addItem = (meta: (typeof CATALOG_3D)[number]) => {
@@ -289,7 +349,7 @@ export default function SpatiaFullBleedArPage() {
       title: meta.title,
       colorHex: meta.defaultColor,
       x: meta.key === "art_crafts" ? 0 : ((items.length % 3) - 1) * 0.85,
-      z: meta.key === "art_crafts" ? -2.53 : meta.key === "sanitary" ? -2.1 : 0.35,
+      z: meta.key === "art_crafts" ? -2.53 : meta.key === "sanitary" ? -2.1 : 0.3,
       y: 0,
       rotationDeg: 0,
       scale: 1,
@@ -297,25 +357,82 @@ export default function SpatiaFullBleedArPage() {
     };
     setItems((prev) => [...prev, next]);
     setSelectedId(id);
-    setActiveSheet("none");
-    flash(`Placed 3D ${meta.title} — drag to position`);
+    setExpanded(false);
+    flash(`Placed ${meta.title} — drag on floor`);
+  };
+
+  const runAiPrompt = (rawText: string) => {
+    const q = rawText.trim().toLowerCase();
+    if (!q) return;
+
+    if (q.includes("clear") || q.includes("reset")) {
+      setItems([]);
+      setSelectedId(null);
+      flash("Cleared room");
+      setAiPrompt("");
+      return;
+    }
+
+    if (q.includes("complete")) {
+      setItems([
+        { instanceId: `r-${Date.now()}`, modelKey: "flooring_rugs", title: "Woven Rug", colorHex: "#DDD4C4", x: 0, z: 0.2, y: 0, rotationDeg: 0, scale: 1, flipX: false },
+        { instanceId: `s-${Date.now()}`, modelKey: "sofa", title: "3-Seat Sofa", colorHex: "#E4DDD1", x: 0, z: -0.95, y: 0, rotationDeg: 0, scale: 1, flipX: false },
+        { instanceId: `c-${Date.now()}`, modelKey: "furniture", title: "Boucle Chair", colorHex: "#214A38", x: 1.4, z: 0.35, y: 0, rotationDeg: -36, scale: 1, flipX: false },
+        { instanceId: `p-${Date.now()}`, modelKey: "nursery", title: "Olive Tree", colorHex: "#D8CEBE", x: -1.6, z: -1.1, y: 0, rotationDeg: 0, scale: 1, flipX: false },
+        { instanceId: `l-${Date.now()}`, modelKey: "lighting_decor", title: "Paper Lamp", colorHex: "#F2E9D8", x: 1.65, z: -1.2, y: 0, rotationDeg: 0, scale: 1, flipX: false },
+        { instanceId: `a-${Date.now()}`, modelKey: "art_crafts", title: "Wall Canvas", colorHex: "#C49A6C", x: 0, z: -2.53, y: 0, rotationDeg: 0, scale: 1, flipX: false },
+      ]);
+      flash("Completed Scandinavian room look");
+    }
+    if (q.includes("walnut")) setFloorboard("herringbone_walnut");
+    else if (q.includes("oak")) setFloorboard("light_oak");
+    else if (q.includes("concrete")) setFloorboard("concrete");
+    else if (q.includes("slate")) setFloorboard("charcoal_slate");
+    else if (q.includes("travertine")) setFloorboard("travertine");
+
+    if (q.includes("sage")) {
+      setItems((prev) =>
+        prev.map((it) =>
+          it.modelKey === "sofa" || it.modelKey === "furniture"
+            ? { ...it, colorHex: "#214A38" }
+            : it
+        )
+      );
+      setWallColorHex("#D4DBD0");
+    }
+    if (q.includes("vanity")) addItem(CATALOG_3D.find((c) => c.key === "sanitary")!);
+    if (q.includes("lamp")) addItem(CATALOG_3D.find((c) => c.key === "lighting_decor")!);
+    if (q.includes("plant")) addItem(CATALOG_3D.find((c) => c.key === "nursery")!);
+
+    setAiPrompt("");
+    setExpanded(false);
+    if (!q.includes("complete")) flash(`Applied: "${rawText}"`);
+  };
+
+  const openTab = (next: SheetTab) => {
+    if (expanded && tab === next) {
+      setExpanded(false);
+    } else {
+      setTab(next);
+      setExpanded(true);
+    }
   };
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#141413] text-stone-surface select-none">
-      {/* FULL-BLEED LAYER 1: Real Live Rear Camera Video */}
+      {/* LAYER 1: Live Rear Camera (ALWAYS mounted so srcObject never drops!) */}
       <video
         ref={videoRefCallback}
         autoPlay
         playsInline
         muted
         className={cn(
-          "absolute inset-0 h-full w-full object-cover transition-opacity duration-300",
+          "absolute inset-0 h-full w-full object-cover transition-opacity duration-200",
           cameraOn ? "opacity-100" : "opacity-0 pointer-events-none"
         )}
       />
 
-      {/* FULL-BLEED LAYER 2: Real 3D Three.js PBR Furniture (transparent bg when cameraOn!) */}
+      {/* LAYER 2: Real 3D Three.js PBR Furniture (alpha clearColor=0 when cameraOn!) */}
       <div className="absolute inset-0 z-10">
         <WebArRoomCanvas
           items={items}
@@ -335,351 +452,514 @@ export default function SpatiaFullBleedArPage() {
         />
       </div>
 
-      {/* MINIMAL FLOATING TOP HUD (matches reference UI — ~90% unobstructed room view!) */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-start justify-between gap-2 p-3 sm:p-4">
-        {/* Left: Back + Live AR Camera Pill */}
-        <div className="pointer-events-auto flex items-center gap-1.5">
+      {/* ALWAYS-VISIBLE TINY HIDE/SHOW UI BUTTON */}
+      <button
+        type="button"
+        onClick={() => setUiHidden((h) => !h)}
+        aria-label={uiHidden ? "Show menus" : "Hide menus"}
+        className="fixed right-3 top-3 z-50 flex h-9 w-9 items-center justify-center rounded-full bg-obsidian/80 text-stone-surface shadow-lg backdrop-blur-md border border-white/20 cursor-pointer"
+      >
+        {uiHidden ? <Eye className="h-4 w-4 text-[#D89B6E]" /> : <EyeOff className="h-4 w-4" />}
+      </button>
+
+      {/* SWIPEABLE TOP BAR (hidden when Eye toggle is active!) */}
+      {!uiHidden ? (
+        <div className="fixed inset-x-0 top-0 z-30 flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x pl-3 pr-14 pt-3 pb-2">
           <Link
             href="/spatia"
-            aria-label="Back to Spatia"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-surface/90 text-obsidian shadow-lg backdrop-blur-md"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-surface/92 text-obsidian shadow-md backdrop-blur-md"
+            aria-label="Back"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
+
           <button
             type="button"
-            onClick={toggleLiveCamera}
+            onClick={toggleCamera}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shadow-lg backdrop-blur-md cursor-pointer",
+              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold shadow-md backdrop-blur-md cursor-pointer whitespace-nowrap",
               cameraOn
                 ? "bg-[#1F5E46] text-stone-surface"
                 : "bg-obsidian/88 text-stone-surface border border-white/20"
             )}
           >
             {cameraOn ? <CameraOff className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
-            <span>{cameraOn ? "AR On" : "AR Camera"}</span>
+            {cameraState === "starting"
+              ? "Starting..."
+              : cameraOn
+                ? "Cam Live"
+                : "AR Camera"}
           </button>
-        </div>
 
-        {/* Center Floating Variant Pill (exact reference style!) */}
-        <div className="hidden sm:flex items-center rounded-full bg-stone-surface/92 px-4 py-1.5 text-xs font-semibold text-obsidian shadow-lg backdrop-blur-md">
-          {activeSwatchName}
-        </div>
-
-        {/* Right: Minimal Icon Pills */}
-        <div className="pointer-events-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveSheet((s) => (s === "catalog" ? "none" : "catalog"))}
-            title="Add 3D Furniture / Rugs / Vanity"
-            className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-full shadow-lg backdrop-blur-md cursor-pointer",
-              activeSheet === "catalog"
-                ? "bg-obsidian text-stone-surface"
-                : "bg-stone-surface/90 text-obsidian"
-            )}
-          >
-            <Plus className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSheet((s) => (s === "controls" ? "none" : "controls"))}
-            title="Floorboards, Wall Paint, Scale & Rotate"
-            className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-full shadow-lg backdrop-blur-md cursor-pointer",
-              activeSheet === "controls"
-                ? "bg-obsidian text-stone-surface"
-                : "bg-stone-surface/90 text-obsidian"
-            )}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
           <button
             type="button"
             onClick={() => setExportSignal((n) => n + 1)}
-            title="Launch Native Phone AR (.GLB)"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#D89B6E] text-obsidian shadow-lg cursor-pointer"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#D89B6E] px-3 text-xs font-semibold text-obsidian shadow-md cursor-pointer whitespace-nowrap"
           >
-            <Smartphone className="h-4 w-4" />
+            <Smartphone className="h-3.5 w-3.5" />
+            Phone AR
           </button>
-        </div>
-      </div>
 
-      {/* Camera error or toast feedback */}
-      {cameraError || cartToast ? (
-        <div className="pointer-events-none fixed left-1/2 top-16 z-40 w-[90%] max-w-sm -translate-x-1/2 rounded-full bg-obsidian/92 px-4 py-2 text-center text-[11px] text-stone-surface shadow-xl backdrop-blur-md">
-          {cameraError || cartToast}
-        </div>
-      ) : null}
-
-      {/* Mobile-only active swatch pill */}
-      <div className="pointer-events-none fixed left-1/2 top-14 z-20 -translate-x-1/2 sm:hidden">
-        {!cameraError && !cartToast ? (
-          <span className="inline-flex items-center rounded-full bg-stone-surface/92 px-3.5 py-1 text-[11px] font-semibold text-obsidian shadow-md backdrop-blur-md">
-            {activeSwatchName}
-          </span>
-        ) : null}
-      </div>
-
-      {/* ON-DEMAND FLOATING CATALOG DRAWER (hidden when camera runs!) */}
-      {activeSheet === "catalog" ? (
-        <div className="fixed inset-x-3 bottom-32 z-40 mx-auto max-w-md rounded-2xl border border-stone-line bg-stone-surface/95 p-4 text-obsidian shadow-2xl backdrop-blur-xl">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-semibold">Add 3D Item to Room</span>
-            <button type="button" onClick={() => setActiveSheet("none")} className="p-1 cursor-pointer">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {CATALOG_3D.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => addItem(item)}
-                className="flex items-center gap-2.5 rounded-xl border border-stone-line bg-stone-canvas px-3 py-2.5 text-left hover:border-obsidian cursor-pointer"
-              >
-                <span
-                  className="h-5 w-5 shrink-0 rounded-full border border-stone-line-strong"
-                  style={{ backgroundColor: item.defaultColor }}
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold">{item.title}</p>
-                  <p className="font-mono text-[10px] text-ink-tertiary">{item.price}</p>
-                </div>
-              </button>
-            ))}
-          </div>
           <Link
             href="/spatia/photo-studio"
-            className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-stone-line-strong text-xs font-medium hover:bg-stone-muted"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-stone-surface/90 px-3 text-xs font-medium text-obsidian shadow-md backdrop-blur-md whitespace-nowrap"
           >
             <ImagePlus className="h-3.5 w-3.5" />
-            Paste / Upload Pinterest Screenshot (BG Remove)
+            BG Cutout
           </Link>
-        </div>
-      ) : null}
-
-      {/* ON-DEMAND FLOATING ADJUSTMENT & FLOORBOARD DRAWER (hidden by default for clean AR!) */}
-      {activeSheet === "controls" ? (
-        <div className="fixed inset-x-3 bottom-32 z-40 mx-auto max-w-md max-h-[55dvh] overflow-y-auto rounded-2xl border border-stone-line bg-stone-surface/95 p-4 text-obsidian shadow-2xl backdrop-blur-xl space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold">Room &amp; Object Adjustments</span>
-            <button type="button" onClick={() => setActiveSheet("none")} className="p-1 cursor-pointer">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Floorboards */}
-          <div className="space-y-1.5">
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-tertiary">
-              Floorboards (3D Room Mode)
-            </span>
-            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              {FLOORBOARD_OPTIONS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFloorboard(f.id)}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer",
-                    floorboard === f.id
-                      ? "border-obsidian bg-obsidian text-stone-surface"
-                      : "border-stone-line-strong bg-stone-canvas"
-                  )}
-                >
-                  <span
-                    className="h-3 w-3 rounded-full border border-black/15"
-                    style={{ backgroundColor: f.swatch }}
-                  />
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Wall Paint */}
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-tertiary">
-              Wall Paint
-            </span>
-            <div className="flex gap-2">
-              {WALL_PAINTS.map((w) => (
-                <button
-                  key={w.hex}
-                  type="button"
-                  title={w.label}
-                  onClick={() => setWallColorHex(w.hex)}
-                  className={cn(
-                    "h-6 w-6 rounded-full border-2 cursor-pointer",
-                    wallColorHex === w.hex ? "border-obsidian" : "border-stone-line"
-                  )}
-                  style={{ backgroundColor: w.hex }}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Selected Object Fine Adjustments */}
-          {selected ? (
-            <div className="space-y-3 border-t border-stone-line pt-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold">{selected.title}</span>
-                <button
-                  type="button"
-                  onClick={() => setShowGrid((g) => !g)}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] cursor-pointer",
-                    showGrid ? "border-obsidian bg-obsidian text-stone-surface" : "border-stone-line-strong"
-                  )}
-                >
-                  <Grid3X3 className="h-3 w-3" /> Grid
-                </button>
-              </div>
-
-              <label className="block space-y-1">
-                <div className="flex justify-between font-mono text-[10px] text-ink-secondary">
-                  <span>Resize / Scale</span>
-                  <span>{Math.round(selected.scale * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.4}
-                  max={2.0}
-                  step={0.05}
-                  value={selected.scale}
-                  onChange={(e) => updateSelected({ scale: Number(e.target.value) })}
-                  className="w-full accent-obsidian"
-                />
-              </label>
-
-              <label className="block space-y-1">
-                <div className="flex justify-between font-mono text-[10px] text-ink-secondary">
-                  <span>Rotate 360°</span>
-                  <span>{selected.rotationDeg}°</span>
-                </div>
-                <input
-                  type="range"
-                  min={-180}
-                  max={180}
-                  step={5}
-                  value={selected.rotationDeg}
-                  onChange={(e) => updateSelected({ rotationDeg: Number(e.target.value) })}
-                  className="w-full accent-obsidian"
-                />
-              </label>
-
-              <div className="grid grid-cols-4 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => updateSelected({ flipX: !selected.flipX })}
-                  className="flex h-9 items-center justify-center rounded-lg border border-stone-line-strong bg-stone-canvas cursor-pointer"
-                  title="Mirror Flip"
-                >
-                  <FlipHorizontal2 className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSelected({
-                      rotationDeg: ((selected.rotationDeg + 45 + 180) % 360) - 180,
-                    })
-                  }
-                  className="flex h-9 items-center justify-center rounded-lg border border-stone-line-strong bg-stone-canvas cursor-pointer"
-                  title="Rotate +45°"
-                >
-                  <RotateCw className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const id = `dup-${Date.now()}`;
-                    setItems((prev) => [
-                      ...prev,
-                      { ...selected, instanceId: id, x: selected.x + 0.65, z: selected.z + 0.2 },
-                    ]);
-                    setSelectedId(id);
-                  }}
-                  className="flex h-9 items-center justify-center rounded-lg border border-stone-line-strong bg-stone-canvas cursor-pointer"
-                  title="Duplicate"
-                >
-                  <Copy className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setItems((prev) => prev.filter((it) => it.instanceId !== selected.instanceId));
-                    setSelectedId(null);
-                  }}
-                  className="flex h-9 items-center justify-center rounded-lg border border-[#f2c4be] bg-status-alert-soft text-status-alert cursor-pointer"
-                  title="Delete"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* BOTTOM FROSTED GLASS SWATCH & CTA CARD (exact minimal reference design!) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center p-3 sm:p-5">
-        <div className="pointer-events-auto w-full max-w-[360px] rounded-[24px] bg-stone-surface/92 p-3.5 text-obsidian shadow-[0_14px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl space-y-3">
-          {/* Live 3D PBR Color Swatches */}
-          <div className="flex items-center justify-center gap-3.5">
-            {selectedMeta.swatches.map((sw) => {
-              const active =
-                (selected?.colorHex ?? "").toLowerCase() === sw.hex.toLowerCase();
-              return (
-                <button
-                  key={sw.name}
-                  type="button"
-                  aria-label={sw.name}
-                  title={sw.name}
-                  onClick={() => updateSelected({ colorHex: sw.hex })}
-                  className={cn(
-                    "relative flex h-10 w-10 items-center justify-center rounded-full border transition-transform cursor-pointer",
-                    active
-                      ? "border-obsidian ring-2 ring-obsidian ring-offset-2 ring-offset-stone-surface scale-105"
-                      : "border-black/15"
-                  )}
-                  style={{ backgroundColor: sw.hex }}
-                >
-                  {active ? (
-                    <Check
-                      className={cn(
-                        "h-4 w-4",
-                        sw.hex.toLowerCase() > "#b0b0b0" ? "text-obsidian" : "text-stone-surface"
-                      )}
-                    />
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
 
           <button
             type="button"
-            onClick={() =>
-              flash(
-                selected
-                  ? `Added ${selected.title} (${activeSwatchName}) · ${selectedMeta.price}`
-                  : "Tap + to place an item first"
-              )
-            }
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-obsidian text-sm font-semibold text-stone-surface shadow-sm hover:bg-obsidian-soft cursor-pointer"
+            onClick={() => setShowGrid((g) => !g)}
+            className={cn(
+              "inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-medium shadow-md backdrop-blur-md cursor-pointer whitespace-nowrap",
+              showGrid
+                ? "bg-obsidian text-stone-surface"
+                : "bg-stone-surface/90 text-obsidian"
+            )}
           >
-            <ShoppingBag className="h-4 w-4" />
-            Add to cart · {selectedMeta.price}
+            <Grid3X3 className="h-3.5 w-3.5" />
+            Grid
           </button>
 
-          <p className="flex items-center justify-center gap-1 font-mono text-[9px] text-ink-tertiary">
-            <Sparkles className="h-2.5 w-2.5" />
-            Drag item on floor · Pinch/orbit 360° · Tap + for more
-          </p>
+          <span className="shrink-0 rounded-full bg-obsidian/70 px-2.5 py-1 font-mono text-[9px] text-stone-surface/75">
+            v3.0
+          </span>
         </div>
-      </div>
+      ) : null}
 
-      {/* Real Binary .GLB Native Phone AR Launcher (WebXR / Scene Viewer / iOS Quick Look) */}
+      {/* Status / Error Toast */}
+      {cameraError || toast ? (
+        <div className="pointer-events-none fixed left-1/2 top-14 z-40 w-[90%] max-w-sm -translate-x-1/2 rounded-full bg-obsidian/92 px-4 py-2 text-center text-[11px] text-stone-surface shadow-xl backdrop-blur-md">
+          {cameraError || toast}
+        </div>
+      ) : null}
+
+      {/* INSTANT FLOATING SELECTION ACTIONS (Delete is ALWAYS 1 tap away!) */}
+      {!uiHidden && selected && !expanded ? (
+        <div className="fixed left-1/2 bottom-[140px] z-30 flex max-w-[95vw] -translate-x-1/2 items-center gap-1 overflow-x-auto no-scrollbar touch-pan-x rounded-full border border-white/20 bg-obsidian/88 px-2 py-1.5 shadow-xl backdrop-blur-md">
+          <span className="shrink-0 px-2 text-[11px] font-semibold whitespace-nowrap">
+            {selected.title}
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              updateSelected({ rotationDeg: ((selected.rotationDeg + 45 + 180) % 360) - 180 })
+            }
+            aria-label="Rotate"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 cursor-pointer"
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => updateSelected({ flipX: !selected.flipX })}
+            aria-label="Flip"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 cursor-pointer"
+          >
+            <FlipHorizontal2 className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const id = `dup-${Date.now()}`;
+              setItems((prev) => [
+                ...prev,
+                { ...selected, instanceId: id, x: selected.x + 0.65, z: selected.z + 0.2 },
+              ]);
+              setSelectedId(id);
+            }}
+            aria-label="Duplicate"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 cursor-pointer"
+          >
+            <Copy className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={deleteSelected}
+            aria-label="Delete selected item"
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-[#B42318] px-2.5 text-[11px] font-semibold text-white cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete
+          </button>
+        </div>
+      ) : null}
+
+      {/* EXPANDABLE, SWIPEABLE FLOATING BOTTOM SHEET */}
+      {!uiHidden ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex justify-center px-2 pb-2 sm:px-4 sm:pb-4">
+          <div className="w-full max-w-[460px] overflow-hidden rounded-[22px] border border-black/10 bg-stone-surface/94 text-obsidian shadow-[0_14px_45px_rgba(0,0,0,0.34)] backdrop-blur-xl">
+            {/* Drag / Expand Toggle Handle */}
+            <button
+              type="button"
+              onClick={() => setExpanded((e) => !e)}
+              className="flex w-full items-center justify-center gap-1.5 pt-2 pb-1 text-[10px] font-mono uppercase tracking-[0.06em] text-ink-tertiary cursor-pointer"
+            >
+              <span className="h-1 w-9 rounded-full bg-stone-line-strong" />
+              {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronUp className="h-3 w-3" />}
+            </button>
+
+            {/* SWIPEABLE TAB BAR */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x px-3 pb-2">
+              {(
+                [
+                  { id: "spaces", label: "Spaces", icon: LayoutGrid },
+                  { id: "colors", label: "Colors", icon: Palette },
+                  { id: "floors", label: "Floors", icon: Maximize2 },
+                  { id: "ai", label: "AI Stylist", icon: Sparkles },
+                  { id: "adjust", label: "Adjust", icon: SlidersHorizontal },
+                  { id: "layers", label: `Items (${items.length})`, icon: Layers },
+                ] as const
+              ).map((t) => {
+                const Icon = t.icon;
+                const active = tab === t.id && expanded;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => openTab(t.id)}
+                    className={cn(
+                      "inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold whitespace-nowrap cursor-pointer",
+                      active
+                        ? "border-obsidian bg-obsidian text-stone-surface"
+                        : "border-stone-line-strong bg-stone-canvas text-obsidian"
+                    )}
+                  >
+                    <Icon className="h-3 w-3" />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* COLLAPSED QUICK VIEW: Swatches + Add to Cart (exact minimal reference!) */}
+            {!expanded ? (
+              <div className="flex items-center justify-between gap-2 px-3 pb-3 pt-0.5">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar touch-pan-x py-0.5">
+                  {(selectedMeta?.swatches ?? CATALOG_3D[0].swatches).map((sw) => {
+                    const active =
+                      (selected?.colorHex ?? "").toLowerCase() === sw.hex.toLowerCase();
+                    return (
+                      <button
+                        key={sw.name}
+                        type="button"
+                        onClick={() => {
+                          if (selected) updateSelected({ colorHex: sw.hex });
+                          else openTab("spaces");
+                        }}
+                        title={sw.name}
+                        className={cn(
+                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border cursor-pointer",
+                          active
+                            ? "border-obsidian ring-2 ring-obsidian ring-offset-1"
+                            : "border-black/15"
+                        )}
+                        style={{ backgroundColor: sw.hex }}
+                      >
+                        {active ? (
+                          <Check
+                            className={cn(
+                              "h-3.5 w-3.5",
+                              sw.hex.toLowerCase() > "#b0b0b0" ? "text-obsidian" : "text-white"
+                            )}
+                          />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    selected
+                      ? flash(`Added ${selected.title} · ${selectedMeta?.price ?? ""}`)
+                      : openTab("spaces")
+                  }
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-obsidian px-4 text-xs font-semibold text-stone-surface whitespace-nowrap cursor-pointer"
+                >
+                  {selected ? <ShoppingBag className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                  {selected ? "Add to cart" : "Add Item"}
+                </button>
+              </div>
+            ) : (
+              /* EXPANDED SWIPEABLE TAB CONTENT */
+              <div className="max-h-[42dvh] overflow-y-auto border-t border-stone-line px-3 py-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-ink-tertiary">
+                    {tab}
+                  </span>
+                  <button type="button" onClick={() => setExpanded(false)} className="p-0.5 cursor-pointer">
+                    <X className="h-4 w-4 text-ink-tertiary" />
+                  </button>
+                </div>
+
+                {tab === "spaces" ? (
+                  <div className="space-y-2.5">
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar touch-pan-x pb-0.5">
+                      {VERTICAL_FILTERS.map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setFilter(v.id)}
+                          className={cn(
+                            "shrink-0 rounded-full border px-3 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer",
+                            filter === v.id
+                              ? "border-obsidian bg-obsidian text-stone-surface"
+                              : "border-stone-line-strong bg-stone-canvas"
+                          )}
+                        >
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2 overflow-x-auto no-scrollbar touch-pan-x pb-1">
+                      {filteredCatalog.map((item) => (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => addItem(item)}
+                          className="flex min-w-[140px] shrink-0 flex-col items-start gap-1 rounded-xl border border-stone-line bg-stone-canvas p-3 text-left hover:border-obsidian cursor-pointer"
+                        >
+                          <span
+                            className="h-5 w-5 rounded-full border border-black/15"
+                            style={{ backgroundColor: item.defaultColor }}
+                          />
+                          <p className="text-xs font-semibold">{item.title}</p>
+                          <p className="font-mono text-[10px] text-ink-tertiary">
+                            + Place · {item.price}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {tab === "colors" ? (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold">
+                      {selected ? `${selected.title} — 3D PBR Material` : "Tap an item first"}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {(selectedMeta?.swatches ?? []).map((sw) => (
+                        <button
+                          key={sw.name}
+                          type="button"
+                          onClick={() => updateSelected({ colorHex: sw.hex })}
+                          className={cn(
+                            "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium cursor-pointer",
+                            (selected?.colorHex ?? "").toLowerCase() === sw.hex.toLowerCase()
+                              ? "border-obsidian bg-obsidian text-stone-surface"
+                              : "border-stone-line-strong bg-stone-canvas"
+                          )}
+                        >
+                          <span
+                            className="h-4 w-4 rounded-full border border-black/20"
+                            style={{ backgroundColor: sw.hex }}
+                          />
+                          {sw.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {tab === "floors" ? (
+                  <div className="space-y-3">
+                    <div className="flex gap-2 overflow-x-auto no-scrollbar touch-pan-x pb-0.5">
+                      {FLOORBOARD_OPTIONS.map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => {
+                            setFloorboard(f.id);
+                            flash(`Floorboard: ${f.label}`);
+                          }}
+                          className={cn(
+                            "inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer",
+                            floorboard === f.id
+                              ? "border-obsidian bg-obsidian text-stone-surface"
+                              : "border-stone-line-strong bg-stone-canvas"
+                          )}
+                        >
+                          <span
+                            className="h-4 w-4 rounded-full border border-black/20"
+                            style={{ backgroundColor: f.swatch }}
+                          />
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] uppercase text-ink-tertiary">
+                        Wall:
+                      </span>
+                      {WALL_PAINTS.map((w) => (
+                        <button
+                          key={w.hex}
+                          type="button"
+                          title={w.label}
+                          onClick={() => setWallColorHex(w.hex)}
+                          className={cn(
+                            "h-7 w-7 rounded-full border-2 cursor-pointer",
+                            wallColorHex === w.hex ? "border-obsidian" : "border-stone-line"
+                          )}
+                          style={{ backgroundColor: w.hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {tab === "ai" ? (
+                  <div className="space-y-2.5">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        runAiPrompt(aiPrompt);
+                      }}
+                      className="flex gap-1.5"
+                    >
+                      <input
+                        value={aiPrompt}
+                        onChange={(e) => setAiPrompt(e.target.value)}
+                        placeholder='e.g. "Walnut floor", "Sage sofa"...'
+                        className="h-9 min-w-0 flex-1 rounded-full border border-stone-line-strong bg-stone-canvas px-3 text-xs focus:border-obsidian focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex h-9 items-center gap-1 rounded-full bg-obsidian px-4 text-xs font-semibold text-stone-surface cursor-pointer"
+                      >
+                        <Wand2 className="h-3.5 w-3.5 text-[#D89B6E]" />
+                        Run
+                      </button>
+                    </form>
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar touch-pan-x pb-0.5">
+                      {AI_CHIPS.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => runAiPrompt(chip)}
+                          className="shrink-0 rounded-full border border-stone-line-strong bg-stone-canvas px-3 py-1 text-[11px] font-medium whitespace-nowrap cursor-pointer"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {tab === "adjust" ? (
+                  selected ? (
+                    <div className="space-y-3">
+                      <label className="block space-y-1">
+                        <div className="flex justify-between font-mono text-[10px]">
+                          <span>Scale / Resize</span>
+                          <span>{Math.round(selected.scale * 100)}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.4}
+                          max={2.0}
+                          step={0.05}
+                          value={selected.scale}
+                          onChange={(e) => updateSelected({ scale: Number(e.target.value) })}
+                          className="w-full accent-obsidian"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <div className="flex justify-between font-mono text-[10px]">
+                          <span>Rotate 360°</span>
+                          <span>{selected.rotationDeg}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-180}
+                          max={180}
+                          step={5}
+                          value={selected.rotationDeg}
+                          onChange={(e) => updateSelected({ rotationDeg: Number(e.target.value) })}
+                          className="w-full accent-obsidian"
+                        />
+                      </label>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => updateSelected({ flipX: !selected.flipX })}
+                          className="flex h-9 items-center justify-center rounded-lg border border-stone-line-strong bg-stone-canvas text-[11px] cursor-pointer"
+                        >
+                          <FlipHorizontal2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateSelected({ scale: 1 })}
+                          className="flex h-9 items-center justify-center rounded-lg border border-stone-line-strong bg-stone-canvas font-mono text-[10px] cursor-pointer"
+                        >
+                          1:1
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const id = `dup-${Date.now()}`;
+                            setItems((prev) => [
+                              ...prev,
+                              { ...selected, instanceId: id, x: selected.x + 0.65 },
+                            ]);
+                            setSelectedId(id);
+                          }}
+                          className="flex h-9 items-center justify-center rounded-lg border border-stone-line-strong bg-stone-canvas cursor-pointer"
+                        >
+                          <Copy className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={deleteSelected}
+                          className="flex h-9 items-center justify-center rounded-lg bg-[#B42318] text-white cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-ink-tertiary">Tap any 3D object in the room to adjust.</p>
+                  )
+                ) : null}
+
+                {tab === "layers" ? (
+                  <div className="space-y-1.5">
+                    {items.map((it) => (
+                      <div
+                        key={it.instanceId}
+                        onClick={() => setSelectedId(it.instanceId)}
+                        className={cn(
+                          "flex items-center justify-between rounded-xl border px-3 py-2 cursor-pointer",
+                          it.instanceId === selectedId
+                            ? "border-obsidian bg-obsidian text-stone-surface"
+                            : "border-stone-line bg-stone-canvas"
+                        )}
+                      >
+                        <span className="text-xs font-medium">{it.title}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setItems((prev) => prev.filter((x) => x.instanceId !== it.instanceId));
+                            if (selectedId === it.instanceId) setSelectedId(null);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#B42318] px-2.5 py-1 text-[10px] font-semibold text-white cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" /> Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+
       <ModelViewerArModal glbUrl={glbUrl} onClose={() => setGlbUrl(null)} />
     </div>
   );

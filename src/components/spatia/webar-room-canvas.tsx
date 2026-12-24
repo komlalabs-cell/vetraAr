@@ -310,8 +310,9 @@ export function WebArRoomCanvas({
 
   // Toggle transparent background when Live AR Camera is on
   React.useEffect(() => {
-    if (!sceneRef.current || !roomShellRef.current) return;
+    if (!sceneRef.current || !roomShellRef.current || !rendererRef.current) return;
     sceneRef.current.background = transparentCameraBg ? null : new THREE.Color(0xf2efe9);
+    rendererRef.current.setClearColor(0x000000, transparentCameraBg ? 0 : 1);
     roomShellRef.current.visible = !transparentCameraBg;
   }, [transparentCameraBg]);
 

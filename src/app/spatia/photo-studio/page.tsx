@@ -569,8 +569,8 @@ export default function SpatiaArStudioPage() {
 
   return (
     <div className="flex h-[100dvh] flex-col overflow-hidden bg-obsidian text-stone-surface">
-      {/* Top Bar */}
-      <header className="z-40 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-obsidian px-3">
+      {/* Top Bar (horizontally swipeable on narrow phones) */}
+      <header className="z-40 flex h-12 shrink-0 items-center justify-between gap-2 overflow-x-auto no-scrollbar touch-pan-x border-b border-white/10 bg-obsidian px-3">
         <div className="flex min-w-0 items-center gap-2">
           <Link
             href="/spatia"
@@ -782,7 +782,7 @@ export default function SpatiaArStudioPage() {
                   )}
                 />
 
-                {/* 4 Corner Drag-to-Resize Handles + Top Rotate Handle */}
+                {/* 4 Corner Drag-to-Resize Handles + Top Rotate & Instant Delete Handles */}
                 {isSelected && !item.locked ? (
                   <>
                     {(
@@ -812,6 +812,20 @@ export default function SpatiaArStudioPage() {
                         )}
                       />
                     ))}
+
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setItems((p) => p.filter((x) => x.instanceId !== item.instanceId));
+                        setSelectedId(null);
+                      }}
+                      title="Delete item"
+                      className="absolute -right-8 -top-8 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-[#B42318] text-white shadow cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
 
                     <div
                       onPointerDown={(e) => {
