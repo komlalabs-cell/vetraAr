@@ -71,6 +71,13 @@ export default function SpatiaArStudioPage() {
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
+  const attachCam = React.useCallback((node: HTMLVideoElement | null) => {
+    videoRef.current = node;
+    if (node && streamRef.current) {
+      node.srcObject = streamRef.current;
+      node.play().catch(() => {});
+    }
+  }, []);
 
   const [catalog, setCatalog] = React.useState<SpatiaProduct[]>([]);
   const [vertical, setVertical] = React.useState<SpatiaVertical | "all">("all");
@@ -526,16 +533,21 @@ export default function SpatiaArStudioPage() {
     if (bgMode === "live_camera") {
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
       setBgMode("room_photo");
       return;
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
       });
       streamRef.current = stream;
-      if (videoRef.current) videoRef.current.srcObject = stream;
       setBgMode("live_camera");
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
     } catch {
       flash("Camera unavailable — using Room Photo mode");
     }
@@ -683,7 +695,7 @@ export default function SpatiaArStudioPage() {
         >
           {bgMode === "live_camera" ? (
             <video
-              ref={videoRef}
+              ref={attachCam}
               autoPlay
               playsInline
               muted

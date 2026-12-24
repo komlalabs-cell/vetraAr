@@ -66,6 +66,13 @@ export default function LiveTryOnHudPage() {
   const router = useRouter();
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
+  const attachCam = React.useCallback((node: HTMLVideoElement | null) => {
+    videoRef.current = node;
+    if (node && streamRef.current) {
+      node.srcObject = streamRef.current;
+      node.play().catch(() => {});
+    }
+  }, []);
 
   const [scene, setScene] = React.useState<SceneRecord | null>(null);
   const [brand, setBrand] = React.useState<BrandInfo | null>(null);
@@ -213,14 +220,21 @@ export default function LiveTryOnHudPage() {
     if (webcamOn) {
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
       setWebcamOn(false);
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "user" } },
+        audio: false,
+      });
       streamRef.current = stream;
-      if (videoRef.current) videoRef.current.srcObject = stream;
       setWebcamOn(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
     } catch {
       setRenderNotice("Camera unavailable — using studio baseline preview.");
     }
@@ -578,7 +592,7 @@ export default function LiveTryOnHudPage() {
 
               {webcamOn ? (
                 <video
-                  ref={videoRef}
+                  ref={attachCam}
                   autoPlay
                   playsInline
                   muted
