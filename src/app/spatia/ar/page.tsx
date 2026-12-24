@@ -212,6 +212,16 @@ export default function SpatiaWebArPage() {
   const [uiHidden, setUiHidden] = React.useState(false);
   const [showGrid, setShowGrid] = React.useState(false);
 
+  // Camera lighting / Photoshop filter controls (applied live over the 3D scene!)
+  const [fxBrightness, setFxBrightness] = React.useState(100);
+  const [fxContrast, setFxContrast] = React.useState(100);
+  const [fxSaturation, setFxSaturation] = React.useState(100);
+  const [fxHue, setFxHue] = React.useState(0);
+  const [skewDeg, setSkewDeg] = React.useState(0);
+
+  // Floating side control panel (tap "Controls" button anytime over live camera!)
+  const [floatingControlsOpen, setFloatingControlsOpen] = React.useState(false);
+
   // Expandable / swipeable bottom sheet (starts COLLAPSED for max camera view!)
   const [expanded, setExpanded] = React.useState(false);
   const [tab, setTab] = React.useState<SheetTab>("colors");
@@ -435,7 +445,14 @@ export default function SpatiaWebArPage() {
       />
 
       {/* LAYER 2: Real 3D Three.js PBR Furniture (alpha clearColor=0 when cameraOn!) */}
-      <div className="absolute inset-0" style={{ zIndex: 2 }}>
+      <div
+        className="absolute inset-0"
+        style={{
+          zIndex: 2,
+          filter: `brightness(${fxBrightness}%) contrast(${fxContrast}%) saturate(${fxSaturation}%) hue-rotate(${fxHue}deg)`,
+          transform: skewDeg !== 0 ? `skewX(${skewDeg}deg)` : undefined,
+        }}
+      >
         <WebArRoomCanvas
           items={items}
           selectedId={selectedId}
@@ -501,6 +518,20 @@ export default function SpatiaWebArPage() {
 
           <button
             type="button"
+            onClick={() => setFloatingControlsOpen((o) => !o)}
+            className={cn(
+              "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold shadow-md backdrop-blur-md cursor-pointer whitespace-nowrap",
+              floatingControlsOpen
+                ? "bg-[#D89B6E] text-obsidian"
+                : "bg-stone-surface/92 text-obsidian"
+            )}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Controls
+          </button>
+
+          <button
+            type="button"
             onClick={() => setExportSignal((n) => n + 1)}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#D89B6E] px-3 text-xs font-semibold text-obsidian shadow-md cursor-pointer whitespace-nowrap"
           >
@@ -540,6 +571,287 @@ export default function SpatiaWebArPage() {
       {cameraError || toast ? (
         <div className="pointer-events-none fixed left-1/2 top-14 z-40 w-[90%] max-w-sm -translate-x-1/2 rounded-full bg-obsidian/92 px-4 py-2 text-center text-[11px] text-stone-surface shadow-xl backdrop-blur-md">
           {cameraError || toast}
+        </div>
+      ) : null}
+
+      {/* RESTORED FLOATING PHOTOSHOP / ANGLE / SCALE / WALL-SNAP CONTROL MENU */}
+      {!uiHidden && floatingControlsOpen ? (
+        <div className="fixed right-2 top-14 bottom-[148px] z-40 flex w-[270px] max-w-[82vw] flex-col overflow-hidden rounded-2xl border border-white/20 bg-obsidian/92 text-stone-surface shadow-2xl backdrop-blur-xl">
+          <div className="flex shrink-0 items-center justify-between border-b border-white/15 px-3.5 py-2.5">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#D89B6E]">
+              Angle · Scale · Color
+            </span>
+            <button
+              type="button"
+              onClick={() => setFloatingControlsOpen(false)}
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-4 text-xs">
+            {/* 1-Click Wall Snap Angle Presets */}
+            <div className="space-y-1.5">
+              <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-stone-surface/60">
+                Snap Angle Presets
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => updateSelected({ rotationDeg: 35, tiltXDeg: 0, wallYDeg: 0 })}
+                  className="h-8 rounded-lg border border-white/15 bg-white/10 text-[11px] font-medium cursor-pointer"
+                >
+                  Left (+35°)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSelected({ rotationDeg: -35, tiltXDeg: 0, wallYDeg: 0 })}
+                  className="h-8 rounded-lg border border-white/15 bg-white/10 text-[11px] font-medium cursor-pointer"
+                >
+                  Right (-35°)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSelected({ rotationDeg: 0, tiltXDeg: 0, wallYDeg: 0 })}
+                  className="h-8 rounded-lg border border-white/15 bg-white/10 text-[11px] font-medium cursor-pointer"
+                >
+                  Back Wall (0°)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateSelected({ rotationDeg: 0, tiltXDeg: 0, wallYDeg: 0, scale: 1 });
+                    setSkewDeg(0);
+                  }}
+                  className="h-8 rounded-lg border border-[#D89B6E]/60 bg-[#D89B6E]/20 text-[11px] font-medium text-[#F5D2B7] cursor-pointer"
+                >
+                  Reset 1:1
+                </button>
+              </div>
+            </div>
+
+            {/* Transform Sliders (Scaling & Angles) */}
+            {selected ? (
+              <div className="space-y-2.5 border-t border-white/10 pt-3">
+                <p className="truncate font-semibold text-stone-surface">{selected.title}</p>
+                <label className="block space-y-1">
+                  <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                    <span>Scale / Size</span>
+                    <span>{Math.round(selected.scale * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.3}
+                    max={2.4}
+                    step={0.05}
+                    value={selected.scale}
+                    onChange={(e) => updateSelected({ scale: Number(e.target.value) })}
+                    className="w-full accent-[#D89B6E]"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                    <span>Rotate Angle (Y)</span>
+                    <span>{selected.rotationDeg}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    step={2}
+                    value={selected.rotationDeg}
+                    onChange={(e) => updateSelected({ rotationDeg: Number(e.target.value) })}
+                    className="w-full accent-[#D89B6E]"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                    <span>Tilt Angle (X)</span>
+                    <span>{selected.tiltXDeg ?? 0}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-45}
+                    max={45}
+                    step={1}
+                    value={selected.tiltXDeg ?? 0}
+                    onChange={(e) => updateSelected({ tiltXDeg: Number(e.target.value) })}
+                    className="w-full accent-[#D89B6E]"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                    <span>Roll Angle (Z)</span>
+                    <span>{selected.wallYDeg ?? 0}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-45}
+                    max={45}
+                    step={1}
+                    value={selected.wallYDeg ?? 0}
+                    onChange={(e) => updateSelected({ wallYDeg: Number(e.target.value) })}
+                    className="w-full accent-[#D89B6E]"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                    <span>Opacity</span>
+                    <span>{selected.opacity ?? 100}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={15}
+                    max={100}
+                    step={1}
+                    value={selected.opacity ?? 100}
+                    onChange={(e) => updateSelected({ opacity: Number(e.target.value) })}
+                    className="w-full accent-[#D89B6E]"
+                  />
+                </label>
+
+                <div className="grid grid-cols-4 gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => updateSelected({ flipX: !selected.flipX })}
+                    className="flex h-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-[10px] font-medium cursor-pointer"
+                  >
+                    Flip H
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSelected({ flipY: !selected.flipY })}
+                    className="flex h-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-[10px] font-medium cursor-pointer"
+                  >
+                    Flip V
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = `dup-${Date.now()}`;
+                      setItems((prev) => [
+                        ...prev,
+                        { ...selected, instanceId: id, x: selected.x + 0.65 },
+                      ]);
+                      setSelectedId(id);
+                    }}
+                    className="flex h-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 cursor-pointer"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={deleteSelected}
+                    className="flex h-8 items-center justify-center rounded-lg bg-[#B42318] text-white cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-stone-surface/60">Tap any item to adjust its angle and scale.</p>
+            )}
+
+            {/* Photoshop Lighting, Color & Perspective */}
+            <div className="space-y-2.5 border-t border-white/10 pt-3">
+              <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-stone-surface/60">
+                Photoshop Lighting &amp; Perspective
+              </span>
+              <label className="block space-y-1">
+                <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                  <span>Perspective Skew</span>
+                  <span>{skewDeg}°</span>
+                </div>
+                <input
+                  type="range"
+                  min={-20}
+                  max={20}
+                  step={1}
+                  value={skewDeg}
+                  onChange={(e) => setSkewDeg(Number(e.target.value))}
+                  className="w-full accent-[#D89B6E]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                  <span>Brightness</span>
+                  <span>{fxBrightness}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={60}
+                  max={150}
+                  step={2}
+                  value={fxBrightness}
+                  onChange={(e) => setFxBrightness(Number(e.target.value))}
+                  className="w-full accent-[#D89B6E]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                  <span>Contrast</span>
+                  <span>{fxContrast}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={60}
+                  max={160}
+                  step={2}
+                  value={fxContrast}
+                  onChange={(e) => setFxContrast(Number(e.target.value))}
+                  className="w-full accent-[#D89B6E]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                  <span>Saturation</span>
+                  <span>{fxSaturation}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={200}
+                  step={2}
+                  value={fxSaturation}
+                  onChange={(e) => setFxSaturation(Number(e.target.value))}
+                  className="w-full accent-[#D89B6E]"
+                />
+              </label>
+              <label className="block space-y-1">
+                <div className="flex justify-between font-mono text-[10px] text-stone-surface/75">
+                  <span>Hue Shift</span>
+                  <span>{fxHue}°</span>
+                </div>
+                <input
+                  type="range"
+                  min={-180}
+                  max={180}
+                  step={2}
+                  value={fxHue}
+                  onChange={(e) => setFxHue(Number(e.target.value))}
+                  className="w-full accent-[#D89B6E]"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setFxBrightness(100);
+                  setFxContrast(100);
+                  setFxSaturation(100);
+                  setFxHue(0);
+                  setSkewDeg(0);
+                }}
+                className="h-8 w-full rounded-lg border border-white/15 bg-white/10 text-[11px] cursor-pointer"
+              >
+                Reset Lighting &amp; Skew
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
 

@@ -20,8 +20,12 @@ export interface Scene3DObject {
   z: number; // meters
   y: number; // elevation meters (0 for floor)
   rotationDeg: number;
+  tiltXDeg?: number;
+  wallYDeg?: number;
   scale: number;
   flipX: boolean;
+  flipY?: boolean;
+  opacity?: number;
 }
 
 interface WebArRoomCanvasProps {
@@ -357,13 +361,26 @@ export function WebArRoomCanvas({
       }
 
       mesh.position.set(item.x, item.y, item.z);
-      mesh.rotation.y = (item.rotationDeg * Math.PI) / 180;
-      mesh.scale.set(item.flipX ? -item.scale : item.scale, item.scale, item.scale);
+      mesh.rotation.set(
+        ((item.tiltXDeg ?? 0) * Math.PI) / 180,
+        (item.rotationDeg * Math.PI) / 180,
+        ((item.wallYDeg ?? 0) * Math.PI) / 180
+      );
+      mesh.scale.set(
+        item.flipX ? -item.scale : item.scale,
+        item.flipY ? -item.scale : item.scale,
+        item.scale
+      );
 
-      // Real-time 3D PBR color/material swap!
+      // Real-time 3D PBR color/material swap & opacity!
       const mat = mesh.userData.primaryMaterial as THREE.MeshStandardMaterial | undefined;
-      if (mat && !mesh.userData.isRug) {
-        mat.color.set(item.colorHex);
+      if (mat) {
+        if (!mesh.userData.isRug) {
+          mat.color.set(item.colorHex);
+        }
+        const op = (item.opacity ?? 100) / 100;
+        mat.transparent = op < 0.99;
+        mat.opacity = op;
         mat.needsUpdate = true;
       }
     }
