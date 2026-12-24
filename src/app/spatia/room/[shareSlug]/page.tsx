@@ -94,20 +94,29 @@ export default function SavedRoomPage() {
                   className="h-full w-full object-cover"
                 />
                 {!room.snapshotDataUrl &&
-                  room.items.map((it) => (
-                    <img
-                      key={it.instanceId}
-                      src={it.imageUrl}
-                      alt={it.title}
-                      style={{
-                        left: `${it.xPct}%`,
-                        top: `${it.yPct}%`,
-                        zIndex: it.zIndex,
-                        transform: `translate(-50%, -50%) rotate(${it.rotationDeg}deg) scale(${it.scale}) scaleX(${it.flipX ? -1 : 1})`,
-                      }}
-                      className="pointer-events-none absolute w-32 sm:w-40 object-contain drop-shadow-xl"
-                    />
-                  ))}
+                  room.items.map((it) => {
+                    if (it.hidden) return null;
+                    const shadowPx = Math.round(((it.shadowPct ?? 48) / 100) * 28);
+                    const shadowAlpha = (((it.shadowPct ?? 48) / 100) * 0.45).toFixed(2);
+                    const filter = `hue-rotate(${it.hueDeg ?? 0}deg) saturate(${it.saturationPct ?? 100}%) brightness(${it.brightnessPct ?? 100}%) contrast(${it.contrastPct ?? 100}%) drop-shadow(0 ${Math.round(shadowPx * 0.6)}px ${shadowPx}px rgba(0,0,0,${shadowAlpha}))`;
+                    return (
+                      <img
+                        key={it.instanceId}
+                        src={it.imageUrl}
+                        alt={it.title}
+                        style={{
+                          left: `${it.xPct}%`,
+                          top: `${it.yPct}%`,
+                          zIndex: it.zIndex,
+                          opacity: (it.opacity ?? 100) / 100,
+                          mixBlendMode: it.blendMode ?? "normal",
+                          filter,
+                          transform: `translate(-50%, -50%) perspective(900px) rotateX(${it.rotateXDeg ?? 0}deg) rotateY(${it.rotateYDeg ?? 0}deg) skewY(${it.skewYDeg ?? 0}deg) rotate(${it.rotationDeg}deg) scale(${it.scale}) scaleX(${it.flipX ? -1 : 1}) scaleY(${it.flipY ? -1 : 1})`,
+                        }}
+                        className="pointer-events-none absolute w-32 sm:w-44 object-contain"
+                      />
+                    );
+                  })}
               </div>
 
               <div className="space-y-4 lg:col-span-5">

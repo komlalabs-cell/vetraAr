@@ -73,7 +73,26 @@ export interface PlacedRoomItem {
   rotationDeg: number;
   scale: number;
   flipX: boolean;
+  flipY?: boolean;
   zIndex: number;
+  // 3D Wall-Snap & Perspective Warp
+  rotateXDeg?: number;
+  rotateYDeg?: number;
+  skewYDeg?: number;
+  // Photoshop-style adjustments
+  opacity?: number;
+  hueDeg?: number;
+  saturationPct?: number;
+  brightnessPct?: number;
+  contrastPct?: number;
+  shadowPct?: number;
+  blendMode?: "normal" | "multiply" | "soft-light" | "overlay";
+  locked?: boolean;
+  hidden?: boolean;
+  // Custom pasted/dropped screenshot cutout state
+  originalImageUrl?: string;
+  bgTolerance?: number;
+  isCustomCutout?: boolean;
 }
 
 export interface RoomDimensions {

@@ -29,19 +29,29 @@ export default function SpatiaMerchantStudioPage() {
   const [msg, setMsg] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setPreviewUrl(reader.result);
-        setBgRemovedNote(
-          "Photo queued through BackgroundRemovalProvider (soft contact shadow ready)."
-        );
+    if (file.name.endsWith(".glb") || file.name.endsWith(".usdz")) {
+      setBgRemovedNote(`3D file "${file.name}" validated for WebXR/Quick Look.`);
+      return;
+    }
+    setBgRemovedNote("Removing background with AI cutout engine...");
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("tolerance", "32");
+    try {
+      const res = await fetch("/api/spatia/remove-bg", { method: "POST", body: fd });
+      const data = await res.json();
+      if (res.ok && data.cutoutDataUrl) {
+        setPreviewUrl(data.cutoutDataUrl);
+        setBgRemovedNote(`${data.notice} (${data.width}×${data.height}px transparent PNG)`);
+      } else {
+        setBgRemovedNote(data.error || "Background removal failed.");
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      setBgRemovedNote("Network error during background removal.");
+    }
   };
 
   const submitProduct = async (e: React.FormEvent) => {

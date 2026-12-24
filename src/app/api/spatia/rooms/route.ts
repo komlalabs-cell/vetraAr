@@ -30,7 +30,18 @@ const roomItemSchema = z.object({
   rotationDeg: z.number(),
   scale: z.number(),
   flipX: z.boolean(),
+  flipY: z.boolean().optional(),
   zIndex: z.number(),
+  rotateXDeg: z.number().optional(),
+  rotateYDeg: z.number().optional(),
+  skewYDeg: z.number().optional(),
+  opacity: z.number().optional(),
+  hueDeg: z.number().optional(),
+  saturationPct: z.number().optional(),
+  brightnessPct: z.number().optional(),
+  contrastPct: z.number().optional(),
+  shadowPct: z.number().optional(),
+  blendMode: z.enum(["normal", "multiply", "soft-light", "overlay"]).optional(),
 });
 
 const saveRoomSchema = z.object({

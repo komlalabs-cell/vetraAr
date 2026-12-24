@@ -132,7 +132,7 @@ export default function SpatiaStorefrontPage() {
                 <img
                   src={p.imageUrl}
                   alt={p.title}
-                  className="h-full w-full object-contain p-5 transition-transform duration-500 group-hover:scale-[1.04]"
+                  className="h-full w-full object-contain p-5 drop-shadow-[0_12px_18px_rgba(17,17,16,0.16)] transition-transform duration-500 group-hover:scale-[1.04]"
                 />
                 <div className="absolute left-3 top-3 flex items-center gap-1.5">
                   <Badge tone="obsidian" mono>
