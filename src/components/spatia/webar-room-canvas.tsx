@@ -95,10 +95,10 @@ export function WebArRoomCanvas({
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
-      premultipliedAlpha: false,
       preserveDrawingBuffer: true,
     });
     renderer.domElement.style.background = "transparent";
+    renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;

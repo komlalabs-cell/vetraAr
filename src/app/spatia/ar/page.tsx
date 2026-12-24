@@ -245,7 +245,7 @@ export default function SpatiaWebArPage() {
     window.setTimeout(() => setToast(null), 2400);
   }, []);
 
-  // Rock-solid video stream binder (callback ref + useEffect + explicit play)
+  // Rock-solid video stream binder for Android Chrome & iOS Safari
   const bindStream = React.useCallback(
     async (el: HTMLVideoElement | null, stream: MediaStream | null) => {
       if (!el || !stream) return;
@@ -254,13 +254,15 @@ export default function SpatiaWebArPage() {
       el.setAttribute("playsinline", "true");
       el.setAttribute("webkit-playsinline", "true");
       if (el.srcObject !== stream) el.srcObject = stream;
+      el.onloadedmetadata = () => {
+        el.play().catch(() => {});
+      };
       try {
         await el.play();
       } catch {
-        // Fallback retry on next tick for Safari/Android
         window.setTimeout(() => {
           el.play().catch(() => {});
-        }, 120);
+        }, 150);
       }
     },
     []
@@ -303,8 +305,7 @@ export default function SpatiaWebArPage() {
 
     setCameraState("starting");
     const attempts: MediaStreamConstraints[] = [
-      { video: { facingMode: { exact: "environment" } }, audio: false },
-      { video: { facingMode: { ideal: "environment" } }, audio: false },
+      { video: { facingMode: "environment" }, audio: false },
       { video: true, audio: false },
     ];
 
@@ -429,28 +430,37 @@ export default function SpatiaWebArPage() {
     }
   };
 
+  const hasCustomFilter =
+    fxBrightness !== 100 ||
+    fxContrast !== 100 ||
+    fxSaturation !== 100 ||
+    fxHue !== 0;
+
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#141413] text-stone-surface select-none">
-      {/* LAYER 1: Live Rear Camera (guaranteed below WebGL z-2) */}
-      <video
-        ref={videoRefCallback}
-        autoPlay
-        playsInline
-        muted
-        style={{ zIndex: 1 }}
-        className={cn(
-          "absolute inset-0 h-full w-full object-cover transition-opacity duration-200",
-          cameraOn ? "opacity-100" : "opacity-0 pointer-events-none"
-        )}
-      />
+      {/* LAYER 1: Live Rear Camera (always opacity-100 when mounted & active) */}
+      {cameraOn ? (
+        <video
+          ref={videoRefCallback}
+          autoPlay
+          playsInline
+          muted
+          style={{ zIndex: 1 }}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
 
       {/* LAYER 2: Real 3D Three.js PBR Furniture (alpha clearColor=0 when cameraOn!) */}
       <div
         className="absolute inset-0"
         style={{
           zIndex: 2,
-          filter: `brightness(${fxBrightness}%) contrast(${fxContrast}%) saturate(${fxSaturation}%) hue-rotate(${fxHue}deg)`,
-          transform: skewDeg !== 0 ? `skewX(${skewDeg}deg)` : undefined,
+          ...(hasCustomFilter
+            ? {
+                filter: `brightness(${fxBrightness}%) contrast(${fxContrast}%) saturate(${fxSaturation}%) hue-rotate(${fxHue}deg)`,
+              }
+            : {}),
+          ...(skewDeg !== 0 ? { transform: `skewX(${skewDeg}deg)` } : {}),
         }}
       >
         <WebArRoomCanvas
