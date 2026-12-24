@@ -8,7 +8,82 @@ export type Role =
 export type BillingMode = "merchant" | "mixed" | "shopper";
 export type SceneMode = "realtime_tryon" | "interactive_restyle";
 export type SceneStatus = "draft" | "published" | "archived";
-export type TryOnCategory = "apparel" | "footwear" | "eyewear" | "jewelry" | "bags";
+export type TryOnCategory =
+  | "apparel"
+  | "t_shirt"
+  | "pants"
+  | "belt"
+  | "bags"
+  | "socks"
+  | "shoes"
+  | "footwear"
+  | "hats"
+  | "bracelet"
+  | "necklace"
+  | "eyewear"
+  | "jewelry";
+
+export const WARDROBE_CATEGORIES: { id: TryOnCategory | "all"; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "t_shirt", label: "T-Shirts" },
+  { id: "apparel", label: "Outerwear" },
+  { id: "pants", label: "Pants" },
+  { id: "belt", label: "Belts" },
+  { id: "bags", label: "Bags" },
+  { id: "socks", label: "Socks" },
+  { id: "shoes", label: "Shoes" },
+  { id: "hats", label: "Hats" },
+  { id: "eyewear", label: "Eyewear" },
+  { id: "bracelet", label: "Bracelets" },
+  { id: "necklace", label: "Necklaces" },
+];
+
+export type ExportFormat = "pdf" | "jpeg" | "both";
+export type DeliveryChannel = "whatsapp" | "email" | "both";
+
+export interface SessionProfileRecord {
+  id: string;
+  userId: string | null;
+  email: string;
+  phone: string;
+  preferredFormat: ExportFormat;
+  deliveryChannel: DeliveryChannel;
+  autoSendOnComplete: boolean;
+  consentAcceptedAt: string;
+  updatedAt: string;
+}
+
+export interface LookbookItemSnapshot {
+  sku: string;
+  title: string;
+  category: TryOnCategory;
+  priceMinorUnits: number;
+  size: string;
+  color: string;
+  thumbnailUrl: string;
+  clickedAt: string;
+}
+
+export interface SessionLookbookRecord {
+  id: string;
+  sessionId: string | null;
+  tenantId: string;
+  brandName: string;
+  sceneSlug: string;
+  sceneTitle: string;
+  recipientEmailMasked: string;
+  recipientPhoneMasked: string;
+  preferredFormat: ExportFormat;
+  deliveryChannel: DeliveryChannel;
+  items: LookbookItemSnapshot[];
+  snapshotDataUrl: string | null;
+  deliveryStatus: "saved" | "queued_sandbox" | "sent";
+  emailStatus: "skipped" | "queued_sandbox" | "sent";
+  whatsappStatus: "skipped" | "link_ready" | "sent";
+  whatsappUrl: string | null;
+  mailtoUrl: string | null;
+  createdAt: string;
+}
 export type OrderStatus =
   | "pending_payment"
   | "confirmed"

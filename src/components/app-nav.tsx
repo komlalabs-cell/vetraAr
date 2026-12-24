@@ -9,6 +9,7 @@ import {
   Truck,
   BarChart3,
   ShieldAlert,
+  Settings2,
   LogOut,
   LogIn,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import type { SessionContext } from "@/lib/types";
 const LINKS = [
   { href: "/studio", label: "Studio", icon: Layers },
   { href: "/try/atelier-kora-aw26", label: "Try-On HUD", icon: Smartphone },
+  { href: "/settings", label: "Settings", icon: Settings2 },
   { href: "/dispatch", label: "Dispatch", icon: Truck },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin", label: "Admin", icon: ShieldAlert },

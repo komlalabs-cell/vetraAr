@@ -1,9 +1,11 @@
+import type { TryOnCategory } from "@/lib/types";
+
 export type TryOnProviderId = "mock" | "photo_vton" | "realtime_stream";
 
 export interface TryOnRenderInput {
   sessionId: string;
   sku: string;
-  category: "apparel" | "footwear" | "eyewear" | "jewelry" | "bags";
+  category: TryOnCategory;
   prompt: string;
   referenceImageUrl: string;
   shopperFrameDataUrl?: string;
