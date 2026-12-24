@@ -89,14 +89,21 @@ export default function HomePage() {
                 href="/try/atelier-kora-aw26"
                 className="inline-flex h-11 items-center gap-2 rounded-sm bg-obsidian px-5 text-sm font-medium text-stone-surface hover:bg-obsidian-soft"
               >
-                Launch Try-On HUD
+                Fashion Try-On HUD
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/spatia"
+                className="inline-flex h-11 items-center gap-2 rounded-sm border border-accent-bronze bg-accent-bronze-soft px-5 text-sm font-medium text-accent-bronze hover:bg-[#eddccf]"
+              >
+                Spatia Furniture &amp; Interior AR
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/login"
                 className="inline-flex h-11 items-center gap-2 rounded-sm border border-stone-line-strong bg-stone-surface px-5 text-sm font-medium text-obsidian hover:bg-stone-muted"
               >
-                Sign In to Merchant Studio
+                Sign In
               </Link>
             </div>
           </div>
